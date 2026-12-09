@@ -2,7 +2,7 @@
 bundle:
   id: bundle:ai-chat-encryption
   title: "KI-Chats verschlüsseln, obwohl die KI auf dem Server rechnet"
-  version: 0.5.0
+  version: 0.9.1
   okf_version: "0.2"
   language: de
   license: CC0-1.0

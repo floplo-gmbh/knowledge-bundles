@@ -12,7 +12,7 @@ relations:
   - predicate: decided_in
     target: decision:email-handling
 status: draft
-generated: { by: claude/sonnet-5.5, at: 2026-12-07T14:18:51+01:00 }
+generated: { by: claude/fable-5.2, at: 2026-12-09T08:15:03+01:00 }
 sources:
   - id: edpb-pseudo
     resource: https://www.edpb.europa.eu/system/files/2025-01/edpb_guidelines_202501_pseudonymisation_en.pdf
@@ -54,6 +54,7 @@ Zwei Datenbanken desselben Betreibers trennen außerdem nur gegen Abzüge, nicht
 - **Inhalt macht wiedererkennbar.** Ein Chat verrät oft, wer schreibt: Ort, Namen, Gewohnheiten. Unter dem [Tresor](../glossary/vault.md) sind Inhalte verschlüsselt, aber nicht überall.
 - **Zeitstempel und Nutzungsmuster.** Wer beide Datenbanken hat, kann Ereignisse über gleiche Zeitpunkte verknüpfen.
 - **Betreiber mit beiden Servern und dem Schlüssel** rechnet jede Zuordnung nach.
+- **Kein Löschen per Schlüsselvernichtung.** Der Deckname stammt aus einem Schlüssel für alle Konten. Wird ein Konto gelöscht, bleiben der Deckname und alles, was im KI-Dienst an ihm hängt, stehen, bis die Zeilen gelöscht sind (siehe [Schlüssel je Nutzer und Umschläge](per-user-keys.md)).
 - **Der Schlüssel ist nicht ersetzbar.** Geht er verloren, lässt sich die Zuordnung nicht wiederherstellen. Er ist wie jeder [Zweck-Schlüssel](../glossary/purpose-key.md) eine Totalverlust-Stelle und braucht die Wiederherstellung aus der verschlüsselten Sicherung des Schlüsseldienstes (nie durch einen Export aus dem laufenden Dienst) und eine Übung (siehe [Getrennter Schlüsseldienst](key-service.md)).
 - **Hoher Aufwand bei einem Bestand.** Alle Stellen im KI-Dienst müssen umbenannt werden, je Datenbank in einer Transaktion; eine gemeinsame Transaktion über beide Datenbanken gibt es nicht.
 

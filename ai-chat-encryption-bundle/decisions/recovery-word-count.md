@@ -8,7 +8,7 @@ relations:
   - predicate: constrains
     target: concept:vault-key
 status: draft
-generated: { by: claude/sonnet-5.5, at: 2026-12-07T14:18:51+01:00 }
+generated: { by: claude/sonnet-5.5, at: 2026-12-09T13:33:19+01:00 }
 sources:
   - id: bip39
     resource: https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki
@@ -57,7 +57,7 @@ Die Bit-Werte sind eigene Rechnung aus der Listengröße: Bit je Wort = Zweierlo
    - **Kostet an Funktion:** Bedienbarkeit und damit die Quote derer, die den Code sorgfältig sichern.
 2. **Vier Wörter aus der 7776er-Liste (51,7 Bit).**
    - **Vorteile:** am kürzesten; leicht zu merken und abzuschreiben.
-   - **Nachteile:** dünne Reserve gegen schnelle Angreifer; nur zu vertreten, wenn der Umschlag erst nach einem Code per E-Mail herausgegeben wird (das ist hier nicht vorgesehen). Dieser Code hilft gegen den Dieb einer Sitzung, nicht gegen jemanden mit Datenbank und Schlüsseldienst.
+   - **Nachteile:** dünne Reserve gegen schnelle Angreifer; nur zu vertreten, wenn der Umschlag erst nach einem Code per E-Mail herausgegeben wird (das ist hier nicht vorgesehen; zum Nachweis mit Zähler siehe „Was der Nachweis ändert“ unter „Empfehlung“). Dieser Code hilft gegen den Dieb einer Sitzung, nicht gegen jemanden mit Datenbank und Schlüsseldienst.
    - **Kostet an Funktion:** zusätzlichen Schritt per E-Mail, falls gewählt.
 3. **Fünf Wörter aus der 7776er-Liste (64,6 Bit).**
    - **Vorteile:** noch gut abzuschreiben; deutlich mehr Reserve als bei vier.
@@ -106,7 +106,9 @@ NIST verlangt für gespeicherte Wiederherstellungscodes mindestens 64 Bit aus ei
 
 **Empfohlen:** fünf zufällige deutsche Wörter aus einer Liste mit genau 7776 Wörtern, gezogen gleichverteilt mit Wiederholung, geschrieben klein ohne Umlaute. Die Eingabe wird vor der Ableitung vereinheitlicht (Leerraum am Rand entfernen, klein schreiben, Unicode NFC). Die Ableitung nutzt Argon2id mit festen Werten (Startwert 64 MiB, 3 Durchläufe) und einem Zufallssalz im Umschlag; sie sind nicht je Gerät gemessen, damit jedes Gerät den Umschlag öffnen kann. Ziel auf einem Mittelklasse-Handy: etwas länger als beim Passwort, aber noch erträglich, und nicht unter 64 MiB.
 
-Begründung: Wörter sind nach Annahme des Entwurfs leichter abzuschreiben (nicht erprobt), und die Umschläge liegen zusätzlich über den [Schlüsseldienst](../glossary/key-service.md) verschlüsselt in der Datenbank, gebunden an Konto und Zweck. Ein Abzug der Datenbank allein erlaubt daher kein Durchprobieren. Der Umschlag der Wörter wird nur im Wiederherstellungsweg ausgeliefert; wer eine Sitzung des Kontos hat, kommt über den Wiederherstellungsweg trotzdem an ihn; die Beschränkung verhindert nur das beiläufige Abrufen, nicht den gezielten Weg. Wer dagegen Datenbank und Schlüsseldienst zusammen hat, kann raten; dann hängt der Schutz an Argon2id und an der angenommenen Rate. **Die Empfehlung liegt bei 64,6 Bit gegenüber 128 Bit bei den verglichenen Diensten, und das ist ein bewusster Abstand.** Der Grund: Wörter sollen für Nutzer besser zu handhaben sein als eine Zeichenfolge. Dafür nimmt der Entwurf weniger Zufall in Kauf und gleicht es mit einer teuren Ableitung (Argon2id) und der zweiten Hülle über den Schlüsseldienst aus. Die Rechnung dazu ruht auf einer angenommenen, nicht gemessenen Angreiferrate; die NIST-Untergrenze von 64 Bit setzt einen zählenden Prüfer voraus, den es für einen offline durchprobierbaren Umschlag nicht gibt. Verworfen wurden die Zeichenfolge (schwerer abzuschreiben), vier Wörter (dünne Reserve) und zwölf Wörter (nach Einschätzung des Entwurfs zu viel für Nutzer).
+Begründung: Wörter sind nach Annahme des Entwurfs leichter abzuschreiben (nicht erprobt), und die Umschläge liegen zusätzlich über den [Schlüsseldienst](../glossary/key-service.md) verschlüsselt in der Datenbank, gebunden an Konto und Zweck. Ein Abzug der Datenbank allein erlaubt daher kein Durchprobieren. Der Umschlag der Wörter wird nur im Wiederherstellungsweg ausgeliefert; wer eine Sitzung des Kontos hat, bekommt ihn auch über den Wiederherstellungsweg nur gegen einen Nachweis (siehe unten); die Beschränkung auf den Wiederherstellungsweg verhindert das beiläufige Abrufen. Wer dagegen Datenbank und Schlüsseldienst zusammen hat, kann raten; dann hängt der Schutz an Argon2id und an der angenommenen Rate. **Die Empfehlung liegt bei 64,6 Bit gegenüber 128 Bit bei den verglichenen Diensten, und das ist ein bewusster Abstand.** Der Grund: Wörter sollen für Nutzer besser zu handhaben sein als eine Zeichenfolge. Dafür nimmt der Entwurf weniger Zufall in Kauf und gleicht es mit einer teuren Ableitung (Argon2id) und der zweiten Hülle über den Schlüsseldienst aus. Die Rechnung dazu ruht auf einer angenommenen, nicht gemessenen Angreiferrate; die NIST-Untergrenze von 64 Bit setzt einen zählenden Prüfer voraus, den es für einen offline durchprobierbaren Umschlag nicht gibt. Verworfen wurden die Zeichenfolge (schwerer abzuschreiben), vier Wörter (dünne Reserve) und zwölf Wörter (nach Einschätzung des Entwurfs zu viel für Nutzer).
+
+**Was der Nachweis ändert:** Der Server gibt den Umschlag der Wörter nur gegen einen [Nachweiswert](../glossary/proof-value.md) heraus und zählt Fehlversuche je Konto und Weg ([Ein Tresorschlüssel, drei Umschläge](../concepts/vault-key.md)). Der Dieb einer Sitzung kann den Wörter-Umschlag deshalb nicht mehr offline durchprobieren, sondern nur gegen den Zähler des Servers (eigene Folgerung, nicht erprobt). Die Bedingung für vier Wörter, ein Code per E-Mail vor der Herausgabe, zielt genau auf diesen Dieb. Der Nachweis ersetzt den Code nicht, nimmt dem Dieb aber das schnelle Raten, auf das die Bedingung zielt. **Was der Nachweis nicht ändert:** Wer Datenbank und Schlüsseldienst zusammen hat, entpackt Umschlag und Hash und probiert offline; für ihn zählen weiter die Bit der Wörter, die Ableitung und die angenommene Rate. Die Empfehlung bleibt bei fünf Wörtern.
 
 Wähle stattdessen Option 1 oder 5, wenn ein Angreifer mit Datenbank und Schlüsseldienst für dich ein realistischer Gegner ist (er kann den Umschlag offline durchprobieren) und du das Maß der Vergleichsdienste (128 Bit) willst, oder wenn dein Umschlag gar nicht über einen Schlüsseldienst verschlüsselt liegt. Wähle stattdessen Option 4 (sechs Wörter), wenn du Wörter willst und mehr Reserve brauchst, ohne ganz auf Bedienbarkeit zu verzichten; die Zahl fünf lässt sich ohne Umbau auf sechs oder vier ändern. Wähle stattdessen Option 2 nur, wenn der Umschlag erst nach einem Code per E-Mail herausgegeben wird.
 
@@ -127,7 +129,7 @@ Zur Wortliste: Die Liste hat eine Kennung im Umschlag, damit später eine andere
 - Die Rate des Angreifers (10.000 Versuche je Sekunde und Grafikkarte) ist eine Annahme, nicht gemessen; die Tabelle ist eigene Rechnung darauf.
 - Die Dauer von Argon2id mit 64 MiB und 3 Durchläufen auf Mittelklasse-Handys ist nicht gemessen; die Werte sind Startwerte.
 - Quelle, Lizenz und Inhalt der deutschen Wortliste sind ungeprüft.
-- Ob ein Code per E-Mail vor der Herausgabe des Umschlags nötig wäre (Bedingung für vier Wörter), ist je System zu klären.
+- Ob ein Code per E-Mail vor der Herausgabe des Umschlags nötig wäre (Bedingung für vier Wörter), ist je System zu klären; ob der Nachweis mit Zähler gegen den Dieb einer Sitzung genügt, ist nicht untersucht.
 - Dass Nutzer Wörter eher richtig abschreiben als eine Zeichenfolge, ist eine Annahme, nicht erprobt.
 - Der Abstand zu 128 Bit ist eine bewusste Eigenschaft des Entwurfs, kein belegtes Maß.
 

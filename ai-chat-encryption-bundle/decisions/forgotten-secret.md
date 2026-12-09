@@ -8,7 +8,7 @@ relations:
   - predicate: constrains
     target: concept:vault-key
 status: draft
-generated: { by: claude/sonnet-5.5, at: 2026-12-07T14:18:51+01:00 }
+generated: { by: claude/sonnet-5.5, at: 2026-12-09T13:33:19+01:00 }
 sources:
   - id: proton-data-recovery
     resource: https://proton.me/blog/data-recovery-end-to-end-encryption
@@ -59,7 +59,7 @@ Die Frage lautet deshalb: Welche Wege gibt es, ohne dass der Betreiber einen Gen
    - **Kostet an Funktion:** den Kern der Zusage.
 3. **Versuchszähler in Spezialhardware.** Ein Schlüssel liegt in einem HSM oder einer gesicherten Enklave, die nach einer festen Zahl falscher Versuche sperrt; das Geheimnis kann kurz sein.
    - **Vorteile:** Auch eine kurze PIN ist brauchbar; der Betreiber soll in gespeicherte Daten nicht hineinsehen können (mit Grenzen, siehe [Grenzen je Schutzstufe](../reference/limits.md)).
-   - **Nachteile:** Es braucht Spezialhardware oder einen Dienst, dem man vertraut; ein Versuchszähler ohne Spezialhardware ist nicht belegt.
+   - **Nachteile:** Es braucht Spezialhardware oder einen Dienst, dem man vertraut; ein Versuchszähler ohne Spezialhardware ist als Schutz gegen jemanden mit Datenbank und [Schlüsseldienst](../glossary/key-service.md) nicht belegt. Ein Zähler in der Datenbank bremst nur den, der den Umschlag nicht schon hat, etwa den Dieb einer Sitzung ([Ein Tresorschlüssel, drei Umschläge](../concepts/vault-key.md), Abschnitt „Umschlag nur gegen Nachweis“).
    - **Kostet an Funktion:** einen Anbieter oder eigene Hardware; Betrieb.
 4. **Mit leerem Verlauf weitermachen.** Das Konto bleibt, alles, was mit dem alten Schlüssel verschlüsselt ist, wird gelöscht, neue Schlüssel entstehen.
    - **Vorteile:** Das Konto und die Beziehungen bleiben; der Nutzer ist nicht ausgesperrt.

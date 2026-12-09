@@ -10,7 +10,11 @@ relations:
   - predicate: uses
     target: concept:key-per-request
 status: draft
-generated: { by: claude/sonnet-5.5, at: 2026-12-07T14:18:51+01:00 }
+generated: { by: claude/sonnet-5.5, at: 2026-12-09T13:33:19+01:00 }
+sources:
+  - id: apple-adp-web
+    resource: https://support.apple.com/guide/security/advanced-data-protection-for-icloud-sec973254c5f/web
+    title: "Apple Platform Security, Advanced Data Protection for iCloud (Web-Zugang)"
 ---
 
 # Sperren nur auf dem Gerät
@@ -27,6 +31,7 @@ Dieser Abschnitt beschreibt den empfohlenen Entwurf.
 - **Jetzt sperren.** Ein Schloss-Knopf in der Chatliste. Ein Tipp soll auf diesem Gerät den Tresorschlüssel, die geladenen Inhalte, Objekt-Adressen und den Sitzungsspeicher des Browsers löschen, die Sperre an alle geöffneten Tabs dieses Browsers senden, die Seite neu laden und die Entsperr-Seite zeigen. Andere Geräte behalten ihren Schlüssel.
 - **Automatisch sperren.** Vier Stufen: nie (Voreinstellung), nach kurzer Inaktivität, nach längerer Inaktivität, bei jedem Öffnen. Die Wahl gilt je Gerät, steht nur im Browser, und der Server erfährt sie nicht. Die Frist zählt ab der letzten Nutzung. Weil Zeitgeber bei geschlossener App nicht laufen, merkt sich das Gerät die Ablaufzeit und prüft sie beim Öffnen und Zurückkehren.
 - **Abmelden räumt auf.** Es löscht den Schlüssel wie „Jetzt sperren“. Auch eine abgelaufene Sitzung räumt den Schlüssel nicht von selbst weg, nur Abmelden löscht ihn.
+- **Meldung bei neuem Gerät.** Gelingt der Nachweis für einen Umschlag von einem Gerät ohne Schlüssel ([Ein Tresorschlüssel, drei Umschläge](vault-key.md)), bekommen die anderen Geräte des Kontos eine inhaltsfreie Mitteilung, dass der Tresor auf einem neuen Gerät entsperrt wurde ([Mitteilungen ohne Inhalt](content-free-notifications.md)). Apple zeigt nach eigenen Angaben eine Benachrichtigung auf dem Gerät, wenn Schlüssel für eine Web-Sitzung freigegeben werden;[^apple-adp-web] das ist ein Beleg für das Muster, nicht für diese Umsetzung. Wer in die Datenbank schreiben oder den Versand stören kann, unterdrückt die Mitteilung. Eigene Folgerung, nicht erprobt.
 - **Nichts Dauerhaftes.** Inhalte werden auf dem Gerät nicht dauerhaft abgelegt. Ein Chat soll im Tresor nicht im Sitzungsspeicher liegen.
 - **Wahl der Entsperrung.** Eine Einstellung legt fest, welcher Weg beim Entsperren groß steht (Passwort oder [Passkey](../glossary/passkey.md)). Das Häkchen „Auf diesem Gerät entsperrt bleiben“ ist vorausgewählt; ohne Häkchen liegt der Schlüssel nur im Arbeitsspeicher der Seite. Wege selbst: [Ein Tresorschlüssel, drei Umschläge](vault-key.md).
 
@@ -36,7 +41,7 @@ Für verlorene oder gestohlene Geräte gibt es einen Knopf auf der Seite „Tres
 
 Der Ablauf hat zwei Phasen, damit kein Abbruch zwischen den Diensten einen halb umgestellten Zustand hinterlässt:
 
-1. Der Browser erzeugt einen **neuen** Tresorschlüssel und daraus ein neues R.
+1. Der Browser erzeugt einen **neuen** Tresorschlüssel und daraus ein neues R (bei [Wechselnummer](../glossary/rotation-number.md) 0; der Server hinterlegt den ersten Prüfwert des nächsten R).
 2. **Phase 1, vormerken:** Die Anwendung schreibt alle neuen Verpackungen neben die alten: den [Nutzerschlüssel](../glossary/user-key.md) der Anwendung unter dem neuen Teilschlüssel, den privaten Teil des [Briefkastens](../glossary/mailbox.md) und die Umschläge der Wege (Passkeys nur nach Bestätigung, ein neuer Satz [Wiederherstellungswörter](../glossary/recovery-words.md) entsteht, gilt aber erst nach der Übernahme). Der KI-Dienst bekommt seinen neuen [Teilschlüssel](../glossary/sub-key.md), nimmt die neue Verpackung seines Nutzerschlüssels an und behält die alte.
 3. **Gegenprobe:** Bevor die Anwendung übernimmt, fragt sie den KI-Dienst noch einmal, ob die vorgemerkte Verpackung bei ihm liegt und sich mit dem neuen Teilschlüssel öffnet. Nur bei „ja“ geht es weiter.
 4. **Phase 2, Übernahme:** Die Anwendung übernimmt die neuen Verpackungen und löscht die alten. Der neue Satz Wörter gilt jetzt, alle anderen Sitzungen enden. Das ist der einzige Punkt ohne Rückweg.
@@ -46,14 +51,16 @@ Davor gibt es einen Rückweg: Ein Neustart der Anwendung oder ein Versionskonfli
 
 Die Inhalte werden **nicht** neu verschlüsselt; das spart Zeit und Fehlerquellen. Mit dem alten Tresorschlüssel lassen sich die neuen Verpackungen nicht mehr öffnen. Weil die alte Verpackung in der Anwendung gelöscht ist, öffnet auch ein alter Teilschlüssel dort nichts mehr (im KI-Dienst erst nach dem Aufräumen), und laufende Läufe enden mit „Konto gesperrt“.
 
-**Grenze des [Rückruf-Umschlags](../glossary/callback-envelope.md).** Ein abgegriffener Umschlag für [Rückrufe](../glossary/callback.md) wirkt über die Rückruf-Schnittstelle bis zu seiner Frist, längstens bis zum nächsten „Alle anderen Geräte sperren“. Wer ihn beim [Schlüsseldienst](../glossary/key-service.md) selbst entpacken kann und die Datenbank liest, hat die Teilschlüssel und damit den Nutzerschlüssel dauerhaft, wie bei einem Leck von R ([Schlüssel nur während einer Anfrage oder eines Laufs](key-per-request.md)).
+**Der regelmäßige Wechsel von R** läuft in denselben zwei Phasen mit Gegenprobe und Rücklauf, aber ohne neuen Tresorschlüssel, ohne neue Umschläge der Wege und Wörter und ohne Passwortabfrage; er steht in [Schlüssel nur während einer Anfrage oder eines Laufs](key-per-request.md).
+
+**Grenze des [Rückruf-Umschlags](../glossary/callback-envelope.md).** Ein abgegriffener Umschlag für [Rückrufe](../glossary/callback.md) wirkt über die Rückruf-Schnittstelle bis zu seiner Frist, längstens bis zum nächsten Wechsel von R oder zum nächsten „Alle anderen Geräte sperren“. Wer ihn beim [Schlüsseldienst](../glossary/key-service.md) selbst entpacken kann und die Datenbank liest, hat die Teilschlüssel und damit den Nutzerschlüssel dauerhaft, wie bei einem Leck von R ([Schlüssel nur während einer Anfrage oder eines Laufs](key-per-request.md)).
 
 ## Was es nicht leistet
 
 - **Entsperrtes Gerät:** Wer es hat, liest mit, auch wenn der Tresor ein Passwort hat. Dagegen helfen nur „Jetzt sperren“ und Abmelden. Die Oberfläche muss das sagen. Außerdem kann, wer es hat, über die Steuer-Abläufe Passwort und Wörter ändern, Passkeys entfernen und „Alle anderen Geräte sperren“ auslösen und so den Besitzer dauerhaft aussperren; ihm bleibt dann nur ein leerer Verlauf. Das Passwort wird nur beim Knopf „Alle anderen Geräte sperren“ abgefragt, weil sein Umschlag neu verpackt wird; ein Schutz gegen den Dieb ist das nicht. Wer das Passwort vergessen hat, nutzt Option 5 über „Umschläge ändern“ (siehe [Was passiert bei vergessenem Geheimnis?](../decisions/forgotten-secret.md)).
-- **Kopiertes:** Was ein Angreifer vor dem Wechsel schon kopiert hat (Inhalte oder der alte Schlüssel samt Daten), holt „Alle anderen Geräte sperren“ nicht zurück. Der Nutzerschlüssel und die Inhalte bleiben dabei unverändert: Wer den Nutzerschlüssel schon hat, behält ihn; ein Wechsel des Nutzerschlüssels nach Verdacht gehört nicht zu diesem Ablauf und ist offen. Wer R abgreift und zugleich die Datenbank liest, hat den Nutzerschlüssel dauerhaft; der Ablauf verpackt nur neu und schützt dagegen nicht. Auch alte Sicherungen bleiben mit dem alten Schlüssel lesbar, siehe [Schlüssel je Nutzer und Umschläge](per-user-keys.md). Wer vor dem Sperren den Tresorschlüssel kopiert hat und eine alte Sicherung stiehlt, öffnet damit auch später Geschriebenes, denn der Nutzerschlüssel bleibt derselbe; dagegen hilft nur ein Wechsel des Nutzerschlüssels, der offen ist.
+- **Kopiertes:** Was ein Angreifer vor dem Wechsel schon kopiert hat (Inhalte oder der alte Schlüssel samt Daten), holt „Alle anderen Geräte sperren“ nicht zurück. Der Nutzerschlüssel und die Inhalte bleiben dabei unverändert: Wer den Nutzerschlüssel schon hat, behält ihn; ein Wechsel des Nutzerschlüssels nach Verdacht gehört nicht zu diesem Ablauf; dafür gibt es „Schlüssel erneuern“ ([Schlüssel je Nutzer und Umschläge](per-user-keys.md)). Wer R abgreift und zugleich die Datenbank liest, hat den Nutzerschlüssel dauerhaft; der Ablauf verpackt nur neu und schützt dagegen nicht. Auch alte Sicherungen bleiben mit dem alten Schlüssel lesbar, siehe [Schlüssel je Nutzer und Umschläge](per-user-keys.md). Wer vor dem Sperren den Tresorschlüssel kopiert hat und eine alte Sicherung stiehlt, öffnet damit auch später Geschriebenes, denn der Nutzerschlüssel bleibt derselbe; dagegen hilft nur ein Wechsel des Nutzerschlüssels, also „Schlüssel erneuern“.
 - **Zurückgespielte Sicherung:** Spielt der Betrieb eine Sicherung zurück, die vor „Alle anderen Geräte sperren“ entstand, sind die alten Verpackungen und Wörter wieder gültig, und die Sperre ist unbemerkt rückgängig gemacht. Betriebsregel: Sperrvorgänge seit dem Stand der Sicherung stehen in einer Liste, die einen Restore übersteht (wie die Löschliste); betroffene Konten erhalten danach den Hinweis, erneut zu sperren und die Wörter neu zu sichern.
-- **Leck von R:** Wer R abgreift, liest bis zum nächsten „Alle anderen Geräte sperren“ über die Anwendung alles; normales Sperren ändert R nicht.
+- **Leck von R:** Wer R abgreift, liest über die Anwendung höchstens bis zum nächsten Wechsel von R oder zum nächsten „Alle anderen Geräte sperren“ alles; normales Sperren ändert R nicht.
 - **Kein Schutz im Browser:** Schadcode in der Seite kann R lesen, sobald er je Anfrage im Speicher der Seite steht, und den Hüllschlüssel zum Entpacken benutzen. Ein Beispiel dafür sind Browser-Erweiterungen mit Zugriff auf die Seite. Der nicht exportierbare Hüllschlüssel schützt nur den ruhenden Schlüssel.
 - **Automatisches Sperren ist Komfort,** kein Schutz gegen Gewalt oder gezielte Angreifer. Es gilt nur im Browser.
 
@@ -65,6 +72,7 @@ Mehr: [Grenzen je Schutzstufe](../reference/limits.md).
 
 - Gerät merkt sich den Schlüssel, gebunden an das Konto; Sperren und Abmelden räumen nur dieses Gerät auf (Sperre an alle Tabs); automatisches Sperren in vier Stufen, nie als Voreinstellung.
 - „Alle anderen Geräte sperren“ erzeugt einen neuen Tresorschlüssel ohne Neuverschlüsseln der Inhalte, in zwei Phasen mit Gegenprobe und Rücklauf vor der Übernahme.
+- Eine inhaltsfreie Mitteilung an die anderen Geräte, wenn der Tresor auf einem neuen Gerät entsperrt wird.
 
 **Typische übersehene Stellen:**
 
@@ -76,6 +84,9 @@ Mehr: [Grenzen je Schutzstufe](../reference/limits.md).
 - Das Verhalten von Safari und iPhone beim Speichern des nicht exportierbaren Hüllschlüssels ist nicht getestet.
 - Alle Fristen und die Stufen sind Empfehlungen ohne Messung; die Entscheidung „nie“ als Voreinstellung ist eine Abwägung zwischen Schutz und Bequemlichkeit und kann sich ändern.
 - Dass sich die beiden Phasen bei jedem denkbaren Abbruch sauber zurückrollen lassen, ist eine Folgerung aus dem Entwurf und nicht erprobt.
+- Ob die Mitteilung bei einem neuen Gerät Nutzer erreicht, ohne zu viele Fehlalarme zu erzeugen, ist nicht erprobt.
 - Gesamtstand: [Grenzen je Schutzstufe](../reference/limits.md).
 
 Weiter mit [Mitschriften der Modellaufrufe löschen](delete-model-traces.md).
+
+[^apple-adp-web]: Apple Platform Security, Advanced Data Protection for iCloud, https://support.apple.com/guide/security/advanced-data-protection-for-icloud-sec973254c5f/web

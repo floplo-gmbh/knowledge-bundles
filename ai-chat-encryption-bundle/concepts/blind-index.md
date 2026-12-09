@@ -12,7 +12,7 @@ relations:
   - predicate: decided_in
     target: decision:search-strategy
 status: draft
-generated: { by: claude/sonnet-5.5, at: 2026-12-07T13:59:07+01:00 }
+generated: { by: claude/fable-5.2, at: 2026-12-09T08:15:03+01:00 }
 sources:
   - id: ciphersweet-sec
     resource: https://ciphersweet.paragonie.com/security
@@ -54,6 +54,7 @@ Verschlüsselte Spalten lassen sich nicht durchsuchen. Trotzdem muss die Anwendu
 
 - **Keine Suche im Freitext.** CipherSweet unterstützt weder ordnungserhaltende Verschlüsselung noch Volltextsuche noch serverseitige Sortierung.[^ciphersweet-sec] Für Chat-Texte gilt deshalb [Suche und Vektorvergleich in der Anwendung](search-in-application.md).
 - **Keine Teilsuche.** Gesucht wird nur der ganze, normalisierte Wert.
+- **Kein Löschen per Schlüsselvernichtung.** Der Suchwert stammt aus einem Schlüssel für alle Konten, nicht aus dem [Nutzerschlüssel](../glossary/user-key.md). Wird ein Konto gelöscht, bleibt er stehen, bis seine Zeile gelöscht ist (siehe [Schlüssel je Nutzer und Umschläge](per-user-keys.md)).
 - **Kein Schutz bei offenem Schlüssel.** Der Suchwert hängt am [getrennten Schlüsseldienst](key-service.md). Das gilt im [Grundschutz](../glossary/baseline-protection.md) wie im [Tresor](../glossary/vault.md): Auch ein Suchwert kommt nicht aus dem Schlüssel des Nutzers, denn die Anwendung muss ihn vor der Anmeldung bilden können. Aus demselben Grund ist offen, mit welchem Schlüssel eine zugehörige verschlüsselte Adresse im Tresor geschützt wird (siehe [E-Mail verschlüsseln oder auslagern?](../decisions/email-handling.md)).
 
 Welche Wahl der Entwurf zur E-Mail trifft: [E-Mail verschlüsseln oder auslagern?](../decisions/email-handling.md).

@@ -1,6 +1,7 @@
 # Entscheidungen — Welche Wahl habe ich?
 
 * [Welcher Schlüsseldienst?](key-service-choice.md) - Wer die Hülle um die Nutzerschlüssel öffnet: selbst betriebener Dienst, Cloud-Dienst, Schlüssel in der Umgebung oder die Datenbank selbst.
+* [Wie Massenabrufe bremsen?](brake-choice.md) - Was einen Eindringling beim Abrufen vieler Schlüssel aufhält: Ratenbegrenzung, automatische Sperre, Bremse nach Konten, Vermittler oder zwei Nachweise.
 * [Echtes Ende-zu-Ende oder KI auf dem Server?](e2e-vs-server-ai.md) - Wie man damit umgeht, dass das Modell den Klartext braucht, und was man den Nutzern darüber sagt.
 * [Tresor wahlweise oder für alle?](vault-optional-or-all.md) - Ob jedes Konto den Tresor bekommt, nur wer ihn wählt, oder nur ausgewählte Konten, und was mit Konten ohne Geheimnis ist.
 * [Passwort, Passkey oder beides?](unlock-secret.md) - Welches Geheimnis den Tresorschlüssel öffnet, mit Regeln für Passwort und Ableitung.
