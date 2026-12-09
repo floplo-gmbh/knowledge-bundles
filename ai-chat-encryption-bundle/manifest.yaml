@@ -1,0 +1,66 @@
+# Open-Knowledge-Bundle: KI-Chats verschlüsseln, obwohl die KI auf dem Server rechnet
+bundle:
+  id: bundle:ai-chat-encryption
+  title: "KI-Chats verschlüsseln, obwohl die KI auf dem Server rechnet"
+  version: 0.5.0
+  okf_version: "0.2"
+  language: de
+  license: CC0-1.0
+  description: >
+    Ein Referenzentwurf, wie eine KI-Chat-Anwendung ihre Inhalte so
+    verschlüsseln kann, dass ein Diebstahl der Datenbank möglichst nichts verrät
+    und auf Wunsch auch der Betreiber gespeicherte Chats nicht lesen können soll (nur für gespeicherten Bestand, solange niemand während eines Laufs den Rückruf-Umschlag entpackt, auch nicht einen noch geltenden aus einem früheren Lauf, und die Anwendung nicht geändert ist; gegen einen Betreiber, der es darauf anlegt, schützt der Tresor nicht),
+    obwohl das Modell auf dem Server rechnet: Schlüssel je Nutzer, getrennter
+    Schlüsseldienst, wahlweise Tresor mit Schlüssel nur während einer Anfrage.
+    Je Entscheidung stehen Optionen mit Kosten und eine Empfehlung. Der Entwurf
+    ist nicht erprobt und nicht unabhängig begutachtet und kein
+    Sicherheitsversprechen; Grenzen und ungeprüfte Annahmen stehen im Bundle.
+
+entrypoints:
+  readme: README.md
+  understand: concepts/threat-model.md          # "Ich will verstehen"
+  limits: reference/limits.md                   # "Ich will die Grenzen und das Ungeprüfte kennen"
+  check: reference/key-reach-checklist.md       # "Ich will mein System prüfen"
+
+types:
+  term:      { dir: glossary/,  question: "Was ist X?",           id_prefix: "term:" }
+  concept:   { dir: concepts/,  question: "Wie funktioniert X?",  id_prefix: "concept:" }
+  decision:  { dir: decisions/, question: "Welche Wahl habe ich?", id_prefix: "decision:" }
+  reference: { dir: reference/, question: "Wo sind die Grenzen?",  id_prefix: "reference:" }
+
+# Kontrolliertes Prädikat-Vokabular, nur die genutzten
+predicates:
+  defines:    "Der Begriff (Quelle, Glossar) legt einen Bestandteil des Konzepts (Ziel) fest; nur in dieser Richtung"
+  uses:       "Knoten setzt einen anderen Mechanismus voraus oder ein"
+  decided_in: "Wahlmöglichkeiten und ihre Kosten stehen in dieser Entscheidung (Ziel: decision)"
+  constrains: "schränkt einen anderen Knoten ein (z. B. decision -> concept)"
+
+conventions:
+  links: "Relative Markdown-Links im Text; typisierte Relationen zusätzlich im Frontmatter. Jede Relation hat auch einen Textlink."
+  ids: "type:slug, bundle-weit einmalig, nie recyceln."
+  terms: "Begriffe sind deutsch (title und term_de sind gleich), Dateinamen sind englische Slugs."
+  term_links: "Die Erstnennung eines Glossarbegriffs je Knoten ist verlinkt. Prüfung B7 verlangt mindestens einen Link je genanntem Begriff."
+  decisions: "Jede Entscheidung nennt Optionen mit Kosten und schließt mit dem Abschnitt „Empfehlung“: Empfehlung, Begründung und „Wähle stattdessen …, wenn …“."
+  status_marking: "Jeder Knoten unter concepts/ und decisions/ endet mit dem Abschnitt „Stand“ in drei Gruppen: Empfohlen (im Entwurf als Richtung empfohlen), Typische übersehene Stellen (Arten von Stellen, die man bei diesem Thema leicht übersieht, als allgemeine Lehre) und Ungeprüft oder offen (Annahmen, Startwerte, offene Messungen). Das Bundle ist ein Referenzentwurf: nicht erprobt und nicht unabhängig begutachtet, kein Sicherheitsversprechen; wer ihn nachbaut, prüft selbst. Alle Knoten tragen status draft. Zahlen heißen Startwert; Zeiten, deren Kenntnis einem Angreifer beim Ausweichen hilft (Alarm-Schwellen, Merkdauer, Lesefenster), stehen als Regel ohne Zahl."
+  sources: "Aussagen über fremde Produkte, Dienste, Standards und Studien tragen eine Fußnote und einen Eintrag in sources; ohne Beleg steht dort „nicht belegt“. Eigene Rechnungen sind als solche gekennzeichnet."
+  neutrality: "Der Rahmen ist jede KI-Chat-Anwendung; Lehren sind allgemein gefasst, als Arten von Stellen, die man leicht übersieht. Die Herkunft steht nur als ein Satz im README („aus eigener Praxis“) und allgemein in `approach.md`."
+
+integrity_checks:  # deterministisch, CI-tauglich — scripts/check_bundle.ts
+  okf_v02:
+    - "A1 Frontmatter parsebar (außer reservierte Namen index.md, log.md)"
+    - "A2 type vorhanden und nicht leer"
+    - "A3 index.md ohne Frontmatter (Ausnahme: Root mit okf_version), log.md mit ISO-Datumsüberschriften"
+    - "A4 status nur aus draft | stable | deprecated"
+    - "A5 generated.by vorhanden, Actor-Konvention eingehalten"
+    - "A6 sources[].resource vorhanden, Datumsfelder als YYYY-MM-DD"
+    - "A7 Root-index.md deklariert okf_version"
+  bundle_extensions:
+    - "B1 id bundle-weit einmalig"
+    - "B2 id-Prefix passt zum Verzeichnis"
+    - "B3 relation.target existiert"
+    - "B4 keine toten relativen Links"
+    - "B5 description und title vorhanden"
+    - "B6 jeder Knoten mit type: term trägt ein nicht-leeres term_de"
+    - "B7 genannte Glossarbegriffe sind im Knoten auch verlinkt (Erstnennung)"
+  struktur:
+    - "C1 jeder Ordner außer scripts/ hat eine index.md"

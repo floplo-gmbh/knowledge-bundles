@@ -1,0 +1,58 @@
+# Open-Knowledge-Bundle: Secrets, an die kein Agent kommt
+bundle:
+  id: bundle:agent-safe-secrets
+  title: "Secrets, an die kein Agent kommt"
+  version: 0.3.1
+  okf_version: "0.2"
+  language: de
+  license: CC0-1.0
+  description: >
+    Grundsätze für Secrets in Repositories, in denen Coding-Agents als derselbe
+    Benutzer mitarbeiten: verschlüsselt ablegen, nur im Speicher eines Wächters
+    entschlüsseln, Passphrase nur durch einen Menschen, ehrliche Grenzen.
+    Legt Grundideen fest und lässt die Mittel offen.
+
+entrypoints:
+  readme: README.md
+  understand: concepts/threat-model.md   # "Ich will verstehen"
+  limits: reference/limits.md            # "Ich will die Grenzen kennen"
+
+types:
+  term:      { dir: glossary/,  question: "Was ist X?",           id_prefix: "term:" }
+  concept:   { dir: concepts/,  question: "Wie funktioniert X?",  id_prefix: "concept:" }
+  decision:  { dir: decisions/, question: "Welche Wahl habe ich?", id_prefix: "decision:" }
+  reference: { dir: reference/, question: "Wo sind die Grenzen?",  id_prefix: "reference:" }
+
+# Kontrolliertes Prädikat-Vokabular, nur die genutzten
+predicates:
+  defines:    "Der Begriff (Quelle, Glossar) legt einen Bestandteil des Konzepts (Ziel) fest; nur in dieser Richtung"
+  uses:       "Knoten setzt einen anderen Mechanismus voraus oder ein"
+  decided_in: "Wahlmöglichkeiten und ihre Kosten stehen in dieser Entscheidung (Ziel: decision)"
+  constrains: "schränkt einen anderen Knoten ein (z. B. decision -> concept)"
+
+conventions:
+  links: "Relative Markdown-Links im Text; typisierte Relationen zusätzlich im Frontmatter. Jede Relation hat auch einen Textlink."
+  ids: "type:slug, bundle-weit einmalig, nie recyceln."
+  terms: "Begriffe sind deutsch (title und term_de sind gleich), Dateinamen sind englische Slugs."
+  term_links: "Die Erstnennung eines Glossarbegriffs je Knoten ist verlinkt. Prüfung B7 verlangt mindestens einen Link je genanntem Begriff."
+  decisions: "Jede Entscheidung nennt Optionen mit Kosten und legt keinen Weg fest."
+
+integrity_checks:  # deterministisch, CI-tauglich — scripts/check_bundle.ts
+  okf_v02:
+    - "A1 Frontmatter parsebar (außer reservierte Namen index.md, log.md)"
+    - "A2 type vorhanden und nicht leer"
+    - "A3 index.md ohne Frontmatter (Ausnahme: Root mit okf_version), log.md mit ISO-Datumsüberschriften"
+    - "A4 status nur aus draft | stable | deprecated"
+    - "A5 generated.by vorhanden, Actor-Konvention eingehalten"
+    - "A6 sources[].resource vorhanden, Datumsfelder als YYYY-MM-DD"
+    - "A7 Root-index.md deklariert okf_version"
+  bundle_extensions:
+    - "B1 id bundle-weit einmalig"
+    - "B2 id-Prefix passt zum Verzeichnis"
+    - "B3 relation.target existiert"
+    - "B4 keine toten relativen Links"
+    - "B5 description und title vorhanden"
+    - "B6 jeder Knoten mit type: term trägt ein nicht-leeres term_de"
+    - "B7 genannte Glossarbegriffe sind im Knoten auch verlinkt (Erstnennung)"
+  struktur:
+    - "C1 jeder Ordner außer scripts/ hat eine index.md"

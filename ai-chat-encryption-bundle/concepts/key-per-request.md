@@ -1,0 +1,121 @@
+---
+id: concept:key-per-request
+type: concept
+title: "Schlüssel nur während einer Anfrage oder eines Laufs"
+description: "Im Tresor soll es auf dem Server keinen entsperrten Zustand geben: Ein Anfrage-Schlüssel kommt mit jeder Anfrage, ein Zustandsbeweis schützt vor stillem Wechsel, und für einen Lauf bleiben nur Teilschlüssel in einem befristeten Fach."
+tags: [grundsatz, tresor, laeufe]
+relations:
+  - predicate: uses
+    target: concept:vault-key
+  - predicate: uses
+    target: concept:protection-levels
+  - predicate: decided_in
+    target: decision:e2e-vs-server-ai
+status: draft
+generated: { by: claude/sonnet-5.5, at: 2026-12-07T14:18:51+01:00 }
+sources:
+  - id: proton-lumo
+    resource: https://proton.me/blog/lumo-security-model
+    title: "Proton, Lumo security model"
+  - id: ciphersweet-security
+    resource: https://ciphersweet.paragonie.com/security
+    title: "CipherSweet, Security Properties"
+  - id: openbao-transit-api
+    resource: https://raw.githubusercontent.com/openbao/openbao/main/website/content/docs/api/secret/transit.mdx
+    title: "OpenBao, Transit API (derived, context, auto_rotate_period, min_decryption_version)"
+  - id: openbao-policies
+    resource: https://raw.githubusercontent.com/openbao/openbao/main/website/content/docs/concepts/policies.mdx
+    title: "OpenBao, Policies (Regeln je Pfad)"
+  - id: rfc7541
+    resource: https://www.rfc-editor.org/rfc/rfc7541
+    title: "RFC 7541, HPACK (Header-Kompression für HTTP/2)"
+---
+
+# Schlüssel nur während einer Anfrage oder eines Laufs
+
+## Worum es geht
+
+Im [Tresor](../glossary/vault.md) gilt ein Grundsatz: Der Server hat den Schlüssel nur, während er eine Anfrage dieses Nutzers bearbeitet. Das Gerät merkt sich den [Tresorschlüssel](../glossary/vault-key.md), leitet beim Entsperren einmal einen [Anfrage-Schlüssel](../glossary/request-key.md) R daraus ab und schickt R mit jeder Anfrage mit. Einen Zustand „entsperrt“ auf dem Server soll es nicht geben. Das heißt nicht, dass im Speicher des Servers keine Reste bleiben können (siehe „Reste von R“ unten). Ohne Schlüssel scheitert eine Anfrage mit dem Fehler „Konto gesperrt“.
+
+Das ist kein Ende-zu-Ende-Schutz. Die KI rechnet auf dem Server, also muss der Server Inhalte beim Bearbeiten einer Nachricht lesen. Die genaue Formel lautet: lesbar nur, während der Nutzer gerade etwas tut. Ähnlich geht der Anbieter Proton bei seinem KI-Chat vor: Jede Anfrage wird mit einem Einmal-Schlüssel verschlüsselt, der mit dem öffentlichen Schlüssel des Modell-Servers verpackt ist; der Modell-Server sieht den Klartext nur während der Verarbeitung, ist zustandslos, und die App sendet bei jeder Nachricht den ganzen Verlauf erneut.[^proton-lumo] Das sind Angaben des Anbieters; eine unabhängige Prüfung ist nicht belegt. Im Entwurf reist statt eines Einmal-Schlüssels der Anfrage-Schlüssel mit, geschützt durch die Verbindung zur eigenen Anwendung.
+
+## Wie es funktioniert
+
+**Der Anfrage-Schlüssel R.** Der Browser leitet beim Entsperren einmal R = HKDF(Tresorschlüssel, „request“) ab (HKDF ist ein Standardverfahren, das aus einem Schlüssel je Zweck weitere Schlüssel ableitet). R steht in einer eigenen Kopfzeile jeder Anfrage. Er geht nur an die eigene Herkunft der Anwendung (gleiche Adresse, TLS), nie an eine fremde. Der Server liest ihn nur in Routen, die als Inhaltsrouten markiert sind; eine Liste solcher Routen im Browser würde veralten und fehlt deshalb. Er soll R nie in ein Protokoll schreiben. R genügt für alles, was Inhalte liest und schreibt. Den Tresorschlüssel selbst bekommen nur vier [Steuer-Abläufe](../glossary/control-flow.md): Tresor einschalten, Tresor ausschalten, „Alle anderen Geräte sperren“ und Umschläge ändern. Grund: Ein Leck von R auf einer Inhaltsroute soll nicht reichen, um den Tresor auszuschalten oder neu zu verpacken. Der Tresorschlüssel geht dabei nur im Rumpf einer nicht zwischenspeicherbaren Anfrage mit, nie als Kopfzeile. Wer das entsperrte Gerät hat, kann diese Abläufe trotzdem auslösen; das ist eine ehrliche Grenze ([Sperren nur auf dem Gerät](device-lock.md)). Antworten mit Inhalten von Tresor-Konten sind nicht zwischenspeicherbar.
+
+Aus R leitet der Server alle weiteren Schlüssel ab: HKDF(R, „app“), HKDF(R, „ai“), HKDF(R, „mailbox“) und HKDF(R, „state“). Die Teilschlüssel für Anwendung, KI-Dienst und [Briefkasten](../glossary/mailbox.md) leitet allein der Server ab; der Browser kennt R und den Prüfschlüssel der [Zustandsmarke](../glossary/state-mark.md). HKDF zur Ableitung je Zweck ist ein bekanntes Muster; CipherSweet leitet zum Beispiel je Feld und je [Suchwert](../glossary/blind-index.md) einen eigenen Schlüssel per HKDF aus einem Hauptschlüssel ab.[^ciphersweet-security]
+
+**Fehler „Konto gesperrt“.** Fehlt R oder passt er nicht, antwortet der Server mit einem eigenen Fehlertyp (HTTP 423), in beiden Diensten gleich. Er bedeutet: nichts ausgeführt. Deshalb darf der Client nach dem Entsperren jede Anfrage wiederholen, auch das Senden einer Nachricht. Über beide Dienste gilt das nur, wenn die Anwendung erst nach der Antwort des KI-Dienstes schreibt oder bei 423 und 409 zurückrollt; schriebe sie vorher, entstünden beim Wiederholen Doppel.
+
+**Zustandsbeweis je Zustand.** Ein Tresor-Konto ist in einem von vier Zuständen: aus, wird eingeschaltet, an, wird ausgeschaltet. Schreibt jemand in der Datenbank den Zustand eines Kontos um, würde der Server sonst still unter dem [Grundschutz](../glossary/baseline-protection.md) weiterschreiben, obwohl der Nutzer R schickt. Deshalb muss jeder Zustand bewiesen sein:
+
+- **an** und **wird eingeschaltet:** Die Verpackung beweist den Zustand. R öffnet den Nutzerschlüssel, sonst kommt 423. Das Einschalten schreibt die Verpackung darum im selben Schritt wie den Zustand „wird eingeschaltet“. Jedes Einschalten erzeugt einen neuen Tresorschlüssel, also ein neues R und einen neuen Prüfschlüssel. Der Übergang zu „an“ folgt daraus, dass keine Zeile mehr unter dem alten Schlüssel steht (Art und Schlüsselversion je Wert), nicht aus einem Merker, den jemand in der Datenbank setzen könnte.
+- **wird ausgeschaltet:** Die gültige Zustandsmarke beweist den Zustand. Ein begonnenes Ausschalten lässt sich nur zu Ende führen, nicht abbrechen; sonst bliebe ein Gerät mit dem alten Tresorschlüssel im Spiel, und eine alte Marke ließe sich zurückspielen.
+- **aus:** Eine Anfrage mit R endet immer mit 409 („Zustand unstimmig“). Das Gerät liest den Zustand neu. Ist dabei eine [Marke](../glossary/mark.md) „aus“ vorhanden, aber ungültig, meldet der Server ein [Sicherheitsereignis](../glossary/security-event.md). „Aus“ ohne Marke ist dagegen der rechtmäßige Neuanfang („Mit leerem Verlauf weitermachen“) und löst kein Sicherheitsereignis aus; ein Gerät, das den Tresor kannte, zeigt dann die Warnseite.
+
+Die **Zustandsmarke** ist ein HMAC aus HKDF(R, „state“) über Konto und Zustand; beide sind längenpräfixiert kodiert (jedes Feld mit vorangestellter Länge), der Zustand als feste Kennung. Sie ist kein Schlüssel im [Schlüsseldienst](../glossary/key-service.md); die Anwendung bildet sie selbst. Nur das Ausschalten schreibt sie: zu Beginn für „wird ausgeschaltet“, am Ende für „aus“. Ist die Marke unstimmig, antwortet der Server mit 409, schreibt nichts und der Client warnt, ohne anzubieten, den Schlüssel zu verwerfen. Der Client behält den Prüfschlüssel HKDF(R, „state“) bis zum Abmelden, auch über Sperren hinweg, und prüft nur mit dem aktuellen Prüfschlüssel. Weil jedes Einschalten einen neuen Tresorschlüssel erzeugt, lässt sich keine Marke aus einem früheren Durchgang zurückspielen; ein Zähler ist nicht nötig. Der Prüfschlüssel ist ein HMAC-Schlüssel: Wer ihn hat, kann damit auch gültige Marken bilden, nicht nur prüfen. Wie er auf dem Gerät liegt, steht in [Sperren nur auf dem Gerät](device-lock.md). Für den KI-Dienst genügt eine Regel aus Teilschlüssel und Zustand: Teilschlüssel da und Zustand „aus“ → 409, kein Teilschlüssel und Zustand nicht „aus“ → 423. Meldet der KI-Dienst 409, während die Anwendung „an“ führt, ist das ein Sicherheitsereignis.
+
+Das ist eine eigene Folgerung aus dem Entwurf, kein Verfahren mit Prüfbericht. Grenzen: Ein Gerät ohne Kenntnis des Tresors (neu, abgemeldet, Speicher vom Browser geleert) erfährt den Zustand vom Server und kann ihn nicht prüfen. „Mit leerem Verlauf weitermachen“ ([Was passiert bei vergessenem Geheimnis?](../decisions/forgotten-secret.md)) setzt „aus“ ohne Marke; Geräte mit altem Prüfschlüssel zeigen dann die Warnseite. Die Warnseite sagt, dass nach dem Abmelden Neues im Grundschutz liegt, und bietet „Tresor wieder einschalten“ an. Der Server kann diesen Fall nicht von einem Angriff unterscheiden: Wer in die Datenbank schreiben kann oder Betreiber ist, kann den Zustand auf „aus“ setzen und die Marke löschen; das löst kein Sicherheitsereignis aus, Code und Wartezeit des Neuanfangs entfallen, und ein Gerät, das sich danach abmeldet und neu anmeldet, schreibt im Grundschutz. Ein rechtmäßiges Ausschalten nach „Alle anderen Geräte sperren“ oder nach einem Aus- und Wiedereinschalten sieht auf Geräten mit altem Prüfschlüssel wie eine unstimmige Marke aus: 409, eine Warnung ohne Angebot, den Schlüssel zu verwerfen, und ein Sicherheitsereignis, das in diesem Fall ein Fehlalarm ist; der Ausweg ist Abmelden und neu anmelden. Versprochen wird ein Sicherheitsereignis nur für eine vorhandene, falsche Marke; aus Sicht des Servers gehört auch das rechtmäßige Ausschalten nach „Alle anderen Geräte sperren“ oder nach Aus- und Wiedereinschalten dazu. Wer die Datenbank auf einen alten Stand zurücksetzt, wird von der Marke nicht erkannt.
+
+**Teilschlüssel für den zweiten Dienst.** Die Anwendung gibt dem KI-Dienst nie R und nie den Tresorschlüssel, sondern nur den [Teilschlüssel](../glossary/sub-key.md) HKDF(R, „ai“). Er gilt für denselben Schlüssel immer gleich, für einen anderen Zweck anders. Mit ihm öffnet der KI-Dienst seinen eigenen [Nutzerschlüssel](../glossary/user-key.md) (unter dem [Deckname](../glossary/pseudonym.md) des Nutzers, siehe [Deckname zwischen zwei Systemen](pseudonym.md)). Er gilt in jedem Zustand außer „aus“, damit auch ein Chat während des Ein- oder Ausschaltens funktioniert. Die Anwendung öffnet ihren Nutzerschlüssel mit HKDF(R, „app“).
+
+**Befristetes Lauf-Fach.** Löst die Anfrage einen [Lauf](../glossary/run.md) aus, legt der KI-Dienst den Teilschlüssel in einem [Lauf-Fach](../glossary/run-slot.md) ab: einem Eintrag im flüchtigen Speicher (zum Beispiel ein Schlüssel-Wert-Speicher ohne Persistenz). In die Warteschlange kommt er nie, weil sie auf Platte schreibt. Die Frist hat zwei Teile, beide als Regel und ohne feste Zahl:
+
+- Beim Anlegen läuft die **Wartefrist**: kurz und so bemessen, dass ein Arbeitsprozess den Lauf unter normaler Last sicher greift. Gemessen wird die Zeit vom Anlegen bis zum Greifen unter üblicher und unter hoher Last; die Frist liegt deutlich über einem hohen Perzentil dieser Zeit.
+- Greift ein Arbeitsprozess den Lauf, wird die Frist neu auf die **Lauf-Frist** gesetzt, die längste erlaubte Laufzeit eines Laufs.
+- Am Ende des Laufs wird das Fach gelöscht, nach den Aufgaben zum Laufende.
+
+Greift ein Arbeitsprozess erst nach der Wartefrist, endet der Lauf mit „Konto gesperrt“, ohne Inhalte zu lesen; der Client zeigt dann „Noch einmal senden“. Der Antworttext, der als Puffer für gestreamte Antworten im flüchtigen Speicher liegt, wird kurz nach dem Ende des Laufs gelöscht, also etwas später als das Lauf-Fach; der Client muss danach auf den gespeicherten Verlauf zurückfallen können.
+
+**[Rückruf-Umschlag](../glossary/callback-envelope.md) mit Teilschlüsseln.** Während eines Laufs ruft der KI-Dienst die Anwendung zurück (ein [Rückruf](../glossary/callback.md)), zum Beispiel für Profil, Beiträge oder die Erzeugung eines Bildes. Die Anwendung hat keinen eigenen Speicher dafür. Darum gibt sie beim Start des Laufs einen [Umschlag](../glossary/envelope.md) mit. Der Schlüsseldienst verpackt ihn mit einem eigenen Schlüssel nur für diesen Zweck. Der Umschlag trägt die zwei Teilschlüssel HKDF(R, „app“) und HKDF(R, „ai“), dazu Konto und Ablaufzeit, nicht den Nutzerschlüssel. Im Rückruf öffnet die Anwendung den Nutzerschlüssel selbst aus ihrer Verpackung.
+
+- **Eng gebunden:** Der Schlüssel des Umschlags ist abgeleitet; sein `context` besteht nur aus Zweck und Konto, damit der Dienst die Bindung erzwingt und ein Umschlag nicht in ein anderes Konto passt.[^openbao-transit-api] Er rotiert automatisch (`auto_rotate_period`); alte Versionen sperrt eine eigene Wartungsrolle frühestens eine Wartefrist plus eine Lauf-Frist nach der Drehung (`min_decryption_version`, Verhalten ungeprüft).
+- **Nur die Anwendung entpackt:** Der KI-Dienst hat einen eigenen Bereich im Schlüsseldienst ohne Recht auf diesen Schlüssel und kann den Umschlag nicht öffnen. Er hält ihn nur im Lauf-Fach und reicht ihn bei Rückrufen zurück. Rechte je Pfad regeln die Zugriffsregeln des Dienstes.[^openbao-policies]
+- **Kein Tresorschlüssel:** Der Umschlag enthält weder den Tresorschlüssel noch R. Er steht weder im Zugangstoken zwischen den Diensten noch in den Metadaten eines Aufrufs, weil beides in Protokolle gelangen kann.
+- **Nach dem Sperren wertlos:** Nach „Alle anderen Geräte sperren“ ist die alte Verpackung gelöscht, ein alter Teilschlüssel öffnet in der Anwendung nichts mehr (im KI-Dienst erst nach dem Aufräumen, siehe [Sperren nur auf dem Gerät](device-lock.md)), und laufende Läufe enden mit „Konto gesperrt“.
+- **Grenze:** Über die Rückruf-Schnittstelle wirkt ein abgegriffener Umschlag bis zu seiner Frist, längstens bis zum nächsten „Alle anderen Geräte sperren“. Wer ihn beim Schlüsseldienst selbst entpacken kann und die Datenbank liest, hat die Teilschlüssel und damit den Nutzerschlüssel dauerhaft, wie bei einem Leck von R. Snapshots des Schlüsseldienstes enthalten außerdem alte Schlüsselversionen.
+
+Der Schlüsseldienst öffnet den Umschlag, ohne Lauf oder Frist zu prüfen; die Anwendung prüft nach dem Öffnen Konto und Frist. Die Bindung an den Lauf leistet das Lauf-Fach.
+
+**Folgeläufe bekommen ein eigenes Fach.** Startet ein Lauf weitere Läufe (etwa nach einer Unterbrechung, bei einer Delegation oder zur Wiederaufnahme), bekommt jeder Folgelauf sein eigenes Fach aus demselben Schlüssel, aber nur bis zur festen Ablaufzeit des Umschlags: Folgeläufe übernehmen den Umschlag mit dieser Ablaufzeit, und jedes Fach endet spätestens dann. Das Lesefenster einer Kette von Folgeläufen zählt deshalb ab dem ersten Start. Verworfen wurde, das Fach an Folgeläufe zu vererben, weil Inhalte dann eine weitere Lauf-Frist lang lesbar blieben. Läufe ohne Fach (Titel, Zusammenfassung, Gedächtnis-Extraktion) startet der KI-Dienst für Tresor-Konten nach der Antwort gar nicht, sondern merkt sie als offen; sie werden mit der nächsten Anfrage nachgeholt, siehe [Hintergrundarbeit ohne Schlüssel](background-without-key.md).
+
+**Bilder und Dateien per fetch, Streams nur per fetch.** Ein `<img>`-Element kann keine Kopfzeile senden. Der Baustein holt die Datei deshalb per `fetch` mit der Kopfzeile und zeigt sie als Objekt-URL. Aus demselben Grund laufen gestreamte Antworten nur per `fetch` und `ReadableStream`: `EventSource` und der WebSocket des Browsers setzen keine eigenen Kopfzeilen (Eigenschaft der Browser-Schnittstellen, hier nicht aus einer Quelle belegt). Öffentliche Bilder von Figuren bleiben normale Bilder. Verworfen wurde ein Link mit Einmal-Kennung, weil der Server den Schlüssel zwischen zwei Anfragen halten müsste.
+
+**Die Lesefenster, die bewusst bleiben.** Ein [Lesefenster](../glossary/read-window.md) ist ein Zeitraum, in dem der Server Klartext lesen kann. Im Tresor bleiben vier: die Anfrage selbst; der Lauf (bis zur Lauf-Frist); davor die Wartefrist, in der Teilschlüssel und Umschlag im Arbeitsspeicher des KI-Dienstes liegen; und das Abholen eines fertigen Hintergrundbildes, bei dem das Bild selbst (kein Schlüssel) kurz im Klartext auf dem Server liegt, bevor es versiegelt wird. Das Lesefenster eines Laufs ist also Wartefrist plus Lauf-Frist, bei einer Kette von Folgeläufen gerechnet ab dem ersten Start, dazu der kurze Nachlauf des Puffers für gestreamte Antworten. Wer den laufenden Server in einem dieser Fenster übernimmt, liest mit.
+
+## Was es nicht leistet
+
+- Wer die Anwendung ändern darf (der Betreiber), kann eine Fassung ausliefern, die R bei der nächsten Anfrage mitschneidet. Auch ohne geänderte Anwendung schützt der Tresor nicht gegen einen Betreiber, der es darauf anlegt: Wer Schlüsseldienst und Datenbank hat, entpackt während eines Laufs (oder solange ein Umschlag aus einem früheren Lauf noch gilt) den Rückruf-Umschlag und hat damit dauerhaft den Nutzerschlüssel. „Auch wir können es nicht öffnen“ lässt sich deshalb nicht allgemein sagen; der Tresor schützt gespeicherten Bestand nur, solange niemand während eines Laufs so zugreift, auch nicht mit einem noch geltenden Umschlag aus einem früheren Lauf, und die Anwendung nicht geändert ist, etwa gegen nachträglichen Zugriff auf den gespeicherten Bestand.
+- Der Modellanbieter und der Bilddienst sehen Inhalte beim Verarbeiten.
+- R steht je Anfrage kurz im Speicher der Seite; Schadcode in der Seite kann ihn benutzen ([Sperren nur auf dem Gerät](device-lock.md)).
+- **Leck von R:** Wer R abgreift, liest über die Anwendung bis zum nächsten „Alle anderen Geräte sperren“ alles, auch Dateien; normales Sperren ändert R nicht. Wer R abgreift und zugleich die Datenbank liest, hat den Nutzerschlüssel dauerhaft: „Alle anderen Geräte sperren“ verpackt nur neu und schützt dagegen nicht. Ein Wechsel des Nutzerschlüssels nach Verdacht ist als eigener Ablauf nicht festgelegt.
+- **Reste von R:** Dasselbe gilt für den Tresorschlüssel in den Steuer-Abläufen; er geht nur im Rumpf mit, nie als Kopfzeile, kann aber im Prozess-Speicher bleiben. Beim Weg über einen Proxy kann R in dessen Kopfzeilen-Tabelle und im Prozess-Speicher bleiben; HTTP/2 erlaubt, eine Kopfzeile als „nie indexieren“ zu markieren, verlangt es aber nicht.[^rfc7541] Betriebsregeln: Core-Dumps aus, Swap aus oder verschlüsselt, Verbindungsdauer am Proxy begrenzen. Mitlesen kann nur, wer am Proxy ohnehin mitschneidet. Auch auf dem Server (Anwendung, KI-Dienst, flüchtiger Speicher des Lauf-Fachs) können Kopien von R und von Teilschlüsseln im Prozess-Speicher bleiben, bis er überschrieben wird, etwa bei unveränderlichen Zeichenketten in Skriptsprachen; Überschreiben erreicht solche Kopien nicht. „Nur während einer Anfrage“ heißt, der Server hält den Schlüssel nicht absichtlich, nicht, dass keine Reste bleiben; dafür gelten die Betriebsregeln.
+- **Schreiber in der Datenbank:** Wer nur in die Datenbank schreiben kann, kann den Zustand umschreiben, aber nicht über die Umschläge mitlesen; der Zustandsbeweis macht daraus 409 statt eines stillen Wechsels. Er kann aber eigene Anmeldedaten (Passwort-Hash, Sitzung, Suchwert) in die Zeile eines Kontos kopieren und sich als dieses Konto anmelden: Im Tresor bekommt er so nur eine Sitzung ohne Tresorschlüssel, im Grundschutz liest er über die Anwendung mit. Verpackungen sind an Konto und Zweck gebunden (siehe [Ein Tresorschlüssel, drei Umschläge](vault-key.md)).
+- Jeder Weg, auf dem R, ein Teilschlüssel oder ein Umschlag in ein Protokoll, einen Zwischenspeicher oder eine Warteschlange gerät, bricht das Versprechen. Das ist der Kern der [Prüfliste](../reference/key-reach-checklist.md).
+
+Weiter mit [Briefkasten für spätere Ergebnisse](mailbox.md).
+
+## Stand
+
+**Empfohlen:**
+
+- Grundsatz „kein entsperrter Zustand auf dem Server“, Anfrage-Schlüssel R statt Tresorschlüssel auf Inhaltsrouten, Fehler „Konto gesperrt“, Zustandsbeweis je Zustand mit Zustandsmarke nur beim Ausschalten, Teilschlüssel per HKDF, Lauf-Fach im flüchtigen Speicher, Rückruf-Umschlag mit Teilschlüsseln, eigenes Fach für Folgeläufe, Bilder und Streams per `fetch`.
+- Wartefrist, Lauf-Frist und Puffer sind Regeln, keine Zahlen: Die Wartefrist wird an der gemessenen Wartezeit unter Last eingestellt, die Lauf-Frist ist die längste erlaubte Laufzeit, der Puffer wird kurz nach dem Lauf gelöscht.
+
+**Typische übersehene Stellen:**
+
+- Siehe [Arten von Fundstellen](../reference/key-reach-checklist.md#arten-von-fundstellen), besonders „Zwischenspeicher und Puffer“ und „Rückruf-Wege“.
+
+**Ungeprüft oder offen:**
+
+- Ob irgendwo ein Zugriffsprotokoll oder ein vorgeschalteter Dienst die Kopfzeilen mitschreibt, ist je System zu prüfen, in Test- und Betriebsumgebung; das gilt auch für Profiler, Fehlerseiten, Event-Logs und Ablagen des KI-Dienstes.
+- Ob ein späterer Lauf nie die gespeicherten Rohdaten früherer Läufe liest, ist mit einem Test zu belegen.
+- Ob der Teilschlüssel und der Rückruf-Umschlag in jedem Fall nur das Konto und den Lauf erreichen, für die sie bestimmt sind, ist nicht gemessen.
+- Aus der Doku des Schlüsseldienstes übernommen, nicht ausprobiert: abgeleitete Schlüssel mit `context`, automatische Rotation, Anheben der kleinsten erlaubten Schlüsselversion. Dass sich die Wartungsrolle per `allowed_parameters` auf diese zwei Einstellungen beschränken lässt, ist ungeprüft.
+- Wie viele solcher Stellen es insgesamt gibt, lässt sich nicht beweisen; die [Prüfliste](../reference/key-reach-checklist.md) sammelt Arten von Stellen, ist aber nicht vollständig.
+
+[^proton-lumo]: Proton, Lumo security model, https://proton.me/blog/lumo-security-model
+[^ciphersweet-security]: CipherSweet, Security Properties, https://ciphersweet.paragonie.com/security
+[^openbao-transit-api]: OpenBao, Transit API, https://raw.githubusercontent.com/openbao/openbao/main/website/content/docs/api/secret/transit.mdx
+[^openbao-policies]: OpenBao, Policies, https://raw.githubusercontent.com/openbao/openbao/main/website/content/docs/concepts/policies.mdx
+[^rfc7541]: RFC 7541, HPACK, https://www.rfc-editor.org/rfc/rfc7541
